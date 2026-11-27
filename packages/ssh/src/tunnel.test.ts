@@ -138,7 +138,22 @@ describe("ssh tunnel scripts", () => {
       assert.notEqual(result.status, 0);
       assert.notInclude(result.stderr, "download attempt");
       assert.include(result.stderr, "never downloads t3 automatically");
-      assert.include(result.stderr, ARCHIVE.archiveVersion);
+
+      // The host's own T4 Code serves even at another version, so hosts can update separately.
+      const launcherDir = NodePath.join(root, "home", ".t4", "bin");
+      NodeFS.mkdirSync(launcherDir, { recursive: true });
+      NodeFS.writeFileSync(
+        NodePath.join(launcherDir, "t3"),
+        `#!/bin/sh\ncase "$1" in --version) echo "t3 v9.9.9" ;; *) echo "host t3 $*" ;; esac\n`,
+        { mode: 0o755 },
+      );
+      const hosted = NodeChildProcess.spawnSync("sh", [runner, "serve"], {
+        encoding: "utf8",
+        env: { HOME: NodePath.join(root, "home"), PATH: `${bin}:${process.env.PATH ?? ""}` },
+      });
+      assert.equal(hosted.status, 0);
+      assert.equal(hosted.stdout, "host t3 serve\n");
+      assert.notInclude(hosted.stderr, "download attempt");
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }
@@ -208,15 +223,22 @@ describe("ssh tunnel scripts", () => {
       try {
         const bin = NodePath.join(root, "bin");
         NodeFS.mkdirSync(bin);
-        NodeFS.mkdirSync(NodePath.join(root, "home"));
         // A host the release archive cannot run on, so only reuse can succeed.
         NodeFS.writeFileSync(
           NodePath.join(bin, "uname"),
           `#!/bin/sh\ncase "$1" in -s) echo Darwin ;; -m) echo x86_64 ;; esac\n`,
           { mode: 0o755 },
         );
+        // Privacy fork: only T4 Code's own launcher counts; upstream's t3 on PATH never runs.
         NodeFS.writeFileSync(
           NodePath.join(bin, "t3"),
+          `#!/bin/sh\necho "t3 v${installed}"; echo "upstream t3 $*" >&2\n`,
+          { mode: 0o755 },
+        );
+        const launcherDir = NodePath.join(root, "home", ".t4", "bin");
+        NodeFS.mkdirSync(launcherDir, { recursive: true });
+        NodeFS.writeFileSync(
+          NodePath.join(launcherDir, "t3"),
           `#!/bin/sh\ncase "$1" in --version) echo "t3 v${installed}"; exit ${status} ;; *) echo "host t3 $*" ;; esac\n`,
           { mode: 0o755 },
         );
@@ -1058,7 +1080,7 @@ server.listen(Number(flag("--port") ?? 0), "127.0.0.1", () => {
         holderPort,
         sshAsLocalShell,
         staleId: staleId === "an unrelated process" ? holder.pid : tid,
-        stateDir: `${home}/.t3/ssh-launch/${yield* remoteStateKey(target)}`,
+        stateDir: `${home}/.t4/ssh-launch/${yield* remoteStateKey(target)}`,
       };
     });
 
@@ -1112,7 +1134,7 @@ server.listen(Number(flag("--port") ?? 0), "127.0.0.1", () => {
             launcherId,
           ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, sshAsLocalShell));
         const runtimePid = fs
-          .readFileString(`${home}/.t3/userdata/server-runtime.json`)
+          .readFileString(`${home}/.t4/userdata/server-runtime.json`)
           .pipe(Effect.map((runtime) => Number(JSON.parse(runtime).pid)));
 
         assert.equal((yield* launch("a".repeat(32))).remoteServerKind, "managed");
@@ -1299,13 +1321,13 @@ const canBind = (port) =>
       const fs = yield* FileSystem.FileSystem;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-archive-launch-" });
       const home = `${root}/home`;
-      const stateDir = `${home}/.t3/ssh-launch/test-state`;
+      const stateDir = `${home}/.t4/ssh-launch/test-state`;
       const fakeT3 = `${root}/fake-t3.cjs`;
       yield* fs.makeDirectory(stateDir, { recursive: true });
       yield* fs.writeFileString(`${stateDir}/port`, `${yield* freeLoopbackPort}\n`);
       yield* fs.writeFileString(fakeT3, FAKE_T3);
       for (const version of versions) {
-        const runtimeDir = `${home}/.t3/runtime/versions/${version}`;
+        const runtimeDir = `${home}/.t4/runtime/versions/${version}`;
         yield* fs.makeDirectory(runtimeDir, { recursive: true });
         // The runner gets only HOME, so `node` would resolve on sh's default PATH, which may not have it.
         yield* fs.writeFileString(
@@ -1319,7 +1341,7 @@ const canBind = (port) =>
         .readFileString(`${stateDir}/pid`)
         .pipe(Effect.map((pid) => Number(pid.trim())));
       const readServerVersion = fs
-        .readFileString(`${home}/.t3/userdata/server-runtime.json`)
+        .readFileString(`${home}/.t4/userdata/server-runtime.json`)
         .pipe(Effect.map((raw) => (JSON.parse(raw) as { serverVersion: string }).serverVersion));
       // Launched servers outlive the script, so stop each PID it recorded.
       const launchedPids = new Set<number>();
@@ -1500,7 +1522,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop sc
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stop-zombie-" });
       const home = `${root}/home`;
       const target = { alias: "devbox", hostname: "devbox", username: null, port: null } as const;
-      const stateDir = `${home}/.t3/ssh-launch/${yield* remoteStateKey(target)}`;
+      const stateDir = `${home}/.t4/ssh-launch/${yield* remoteStateKey(target)}`;
       yield* fs.makeDirectory(stateDir, { recursive: true });
       // The shell starts the server, then becomes a sleep that never waits for it.
       const parent = yield* realSpawner.spawn(
