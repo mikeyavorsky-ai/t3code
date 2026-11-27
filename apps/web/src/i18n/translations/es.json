@@ -7319,13 +7319,6 @@
   "0bafdf01b3799538": "Hacer commit",
   "2d786f6466f42ba1": "Abortar",
   "809d74fd98dd8b0f": "Hacer checkout de la rama de funcionalidad y continuar",
-  "cfb1a85746fe42a4": "Dando estrella…",
-  "567b7f461cf778d0": "¡Gracias por la estrella!",
-  "db949852ac5b4c41": "Ayuda mucho a que T3 Code crezca.",
-  "3c5be802ccc64b05": "Abrir GitHub",
-  "dd3a8796f47ecdb8": "¿Te gusta T3 Code?",
-  "99020a2649fd8ba8": "¡Danos una estrella en GitHub para que lo sepamos!",
-  "0bd1b8f50cb4b363": "Dar estrella en GitHub",
   "a9c009ddc444e832": "Descartar",
   "6df5a5badc04a75a": "Este equipo está apagado",
   "ae659281075cedc6": "No hay ningún equipo conectado",
@@ -13193,13 +13186,13 @@
   ],
   "e91952ce5869d80c": "ahora",
   "216ab7514aea1d61": "Empezar sin agente",
-  "b089e0792d542bed": [
-    "T3 Code recopila datos de uso del producto seudonimizados para mejorar la app. Para desactivarlo, consulta la",
+  "615b5cf582f6e1f4": [
+    "T4 Code sends no usage data. For upstream T3 Code’s policy, see the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "política de privacidad"
+      "c": "privacy policy"
     },
     "."
   ],
@@ -19150,7 +19143,7 @@
   ],
   "f21837892a7c1322": "Consulta tus agentes, importa proyectos y configura tu teléfono.",
   "4caaafb5bd6e5556": "Legal",
-  "3f03f3e80b3c8c28": "Cómo tratamos tus datos, incluidos los datos de uso del producto seudonimizados que recopila T3 Code.",
+  "ea0d67d2dcdb2b99": "T4 Code sends no usage data. This links to upstream T3 Code's policy.",
   "839480a750be0623": ["Cómo tratamos tus datos. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Avisos de las dependencias, recursos y herramientas opcionales que usa T3 Code.",
   "e39a57514be028e9": "Revisar",
@@ -21268,7 +21261,7 @@
   "5d79960ab601b701": "Elegir atajo",
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
-  "18600b36873c0a35": "Inicio de T3 Code",
+  "2f9ab1ff39fa62d4": "T4 Code home",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

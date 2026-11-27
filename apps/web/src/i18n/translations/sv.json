@@ -7258,13 +7258,6 @@
   "0bafdf01b3799538": "Committa",
   "2d786f6466f42ba1": "Avbryt",
   "809d74fd98dd8b0f": "Checka ut funktionsgren och fortsätt",
-  "cfb1a85746fe42a4": "Stjärnmärker…",
-  "567b7f461cf778d0": "Tack för stjärnan!",
-  "db949852ac5b4c41": "Det hjälper verkligen T3 Code att växa.",
-  "3c5be802ccc64b05": "Öppna GitHub",
-  "dd3a8796f47ecdb8": "Gillar du T3 Code?",
-  "99020a2649fd8ba8": "Ge oss en stjärna på GitHub och berätta det!",
-  "0bd1b8f50cb4b363": "Stjärnmärk på GitHub",
   "a9c009ddc444e832": "Stäng",
   "6df5a5badc04a75a": "Den här datorn är avstängd",
   "ae659281075cedc6": "Ingen dator ansluten",
@@ -13128,15 +13121,15 @@
   ],
   "e91952ce5869d80c": "nu",
   "216ab7514aea1d61": "Starta utan agent",
-  "b089e0792d542bed": [
-    "T3 Code samlar in pseudonyma produktanvändningsdata för att förbättra appen. Se",
+  "615b5cf582f6e1f4": [
+    "T4 Code sends no usage data. For upstream T3 Code’s policy, see the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "integritetspolicyn"
+      "c": "privacy policy"
     },
-    " för att välja bort det."
+    "."
   ],
   "b33f35083757b42c": [
     "Se",
@@ -19045,7 +19038,7 @@
   ],
   "f21837892a7c1322": "Se dina agenter, importera projekt och konfigurera din telefon.",
   "4caaafb5bd6e5556": "Juridiskt",
-  "3f03f3e80b3c8c28": "Hur vi hanterar dina data, inklusive de pseudonyma produktanvändningsdata som T3 Code samlar in.",
+  "ea0d67d2dcdb2b99": "T4 Code sends no usage data. This links to upstream T3 Code's policy.",
   "839480a750be0623": ["Hur vi hanterar dina data. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Meddelanden för beroenden, resurser och valfria verktyg som T3 Code använder.",
   "e39a57514be028e9": "Granska",
@@ -21165,7 +21158,7 @@
   "5d79960ab601b701": "Välj kortkommando",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
-  "18600b36873c0a35": "T3 Code start",
+  "2f9ab1ff39fa62d4": "T4 Code home",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
