@@ -232,6 +232,7 @@ import {
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
+import { VoiceModePresence } from "../voice-mode/VoiceModeControls";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
@@ -1649,6 +1650,15 @@ function ThreadDetailBody(
   return (
     <View className="flex-1" onLayout={handleScreenLayout}>
       <ThreadViewEffects threadRef={props.selectedThreadDetailRef} />
+      <VoiceModePresence
+        environmentId={props.environmentId}
+        threadId={props.selectedThread.id}
+        running={props.activeThreadBusy}
+        needsAttention={
+          props.activePendingApprovals.length > 0 || props.activePendingUserInput !== null
+        }
+        paused={props.queuedRunEdit !== null}
+      />
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (
         props.draftMode.content(

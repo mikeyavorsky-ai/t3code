@@ -91,6 +91,12 @@ import {
   EnvironmentSpeechStatus,
   EnvironmentSpeechTranscriptionResult,
 } from "./speech.ts";
+import {
+  VoiceGatewayError,
+  VoiceGatewaySpeechRequest,
+  VoiceTurnError,
+  VoiceTurnResult,
+} from "./voiceGateway.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -900,6 +906,48 @@ export class EnvironmentVoiceBodyLimit extends HttpApiMiddleware.Service<Environ
   { error: EnvironmentRequestInvalidError },
 ) {}
 
+/** Voice mode's speech server, called from the environment so every client can use it. */
+class EnvironmentVoiceGatewayHttpApi extends HttpApiGroup.make("voiceGateway")
+  .add(
+    HttpApiEndpoint.post("gatewayTranscribe", "/api/voice-gateway/transcribe", {
+      headers: OptionalBearerHeaders,
+      payload: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      success: EnvironmentSpeechTranscriptionResult,
+      error: [
+        ...EnvironmentScopedOperationErrors,
+        EnvironmentRequestInvalidError,
+        VoiceGatewayError,
+      ],
+    })
+      .middleware(EnvironmentVoiceBodyLimit)
+      .middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("gatewaySpeak", "/api/voice-gateway/speak", {
+      headers: OptionalBearerHeaders,
+      payload: VoiceGatewaySpeechRequest,
+      success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array({ contentType: "audio/wav" })),
+      error: [...EnvironmentScopedOperationErrors, VoiceGatewayError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("prepareTurnModel", "/api/voice-gateway/turn/prepare", {
+      headers: OptionalBearerHeaders,
+      success: HttpApiSchema.NoContent,
+      error: [...EnvironmentScopedOperationErrors, VoiceTurnError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("detectTurn", "/api/voice-gateway/turn", {
+      headers: OptionalBearerHeaders,
+      payload: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      success: VoiceTurnResult,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError, VoiceTurnError],
+    })
+      .middleware(EnvironmentVoiceBodyLimit)
+      .middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
 export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
   .add(
     HttpApiEndpoint.get("synthesisModels", "/api/voice/synthesis/:provider/models", {
@@ -1268,6 +1316,7 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentPullRequestsHttpApi)
   .add(EnvironmentProjectsHttpApi)
   .add(EnvironmentVoiceHttpApi)
+  .add(EnvironmentVoiceGatewayHttpApi)
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
   .add(EnvironmentPeerLinkHttpApi) {}

@@ -132,6 +132,7 @@ import {
 import { useSearchableSetting } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
+import { VoiceGatewaySection } from "./VoiceGatewaySection";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -1442,6 +1443,8 @@ export function VoiceSettingsPanel() {
           }
         />
       </SettingsSection>
+
+      {settingsScope ? <VoiceGatewaySection /> : null}
 
       <SettingsSection id="voice-transcription" title={gt`Transcription`}>
         <SettingsRow

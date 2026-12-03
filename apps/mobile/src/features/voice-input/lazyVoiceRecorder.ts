@@ -26,6 +26,7 @@ export interface NativeVoiceRecorder<TStatus, TRecorderState> {
     listener: (status: TStatus) => void,
   ): Subscription;
   getAvailableInputs(): ReadonlyArray<VoiceRecordingInput>;
+  getCurrentInput?(): VoiceRecordingInput | Promise<VoiceRecordingInput>;
   setInput(uid: string): void | Promise<void>;
   cancelInputSelection?(): void;
   release(): void;
@@ -33,6 +34,8 @@ export interface NativeVoiceRecorder<TStatus, TRecorderState> {
 
 export interface LazyVoiceRecorder<TRecorderState> extends VoiceRecorder {
   getStatus(): TRecorderState | null;
+  /** The input recording now, or null when the platform can't tell. */
+  currentInputUid(): Promise<string | null>;
   release(): void;
 }
 
@@ -131,6 +134,13 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
     },
     getStatus() {
       return recorder ? recorder.getStatus() : null;
+    },
+    async currentInputUid() {
+      try {
+        return (await recorder?.getCurrentInput?.())?.uid ?? null;
+      } catch {
+        return null;
+      }
     },
     release,
   };

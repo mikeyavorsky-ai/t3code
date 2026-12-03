@@ -1,4 +1,5 @@
 import AudioToolbox
+import AVFAudio
 import ExpoModulesCore
 import Foundation
 
@@ -23,6 +24,25 @@ public class T3VoiceTranscriptionModule: Module {
     AsyncFunction("transcribeWithAppleSpeech") { (uri: URL, locale: String) async throws -> String in
       guard #available(iOS 26, *) else { throw CocoaError(.featureUnsupported) }
       return try await AppleSpeechEngine.transcribe(locale, file: uri)
+    }
+
+    // Call on an active play-and-record session. True when the microphone will not hear the app.
+    AsyncFunction("isolateMicrophone") { (on: Bool) throws -> Bool in
+      let session = AVAudioSession.sharedInstance()
+      if #available(iOS 18.2, *), session.isEchoCancelledInputAvailable || !on,
+        session.prefersEchoCancelledInput != on {
+        try session.setPrefersEchoCancelledInput(on)
+      }
+      guard on else { return false }
+      let outputs = session.currentRoute.outputs.map(\.portType)
+      let personal: Set<AVAudioSession.Port> = [.headphones, .bluetoothHFP, .bluetoothA2DP, .bluetoothLE]
+      if !outputs.isEmpty, outputs.allSatisfy(personal.contains) { return true }
+      guard #available(iOS 18.2, *), session.isEchoCancelledInputAvailable else { return false }
+      // The route takes a moment to change.
+      for _ in 0..<10 where !session.isEchoCancelledInputEnabled {
+        Thread.sleep(forTimeInterval: 0.03)
+      }
+      return session.isEchoCancelledInputEnabled
     }
 
     AsyncFunction("decodeRecording") { (uri: URL) throws -> Data in

@@ -73,6 +73,11 @@ import {
   SpeechPostProcessingPromptSettings,
 } from "./speech.ts";
 import {
+  VOICE_GATEWAY_DEFAULTS,
+  VoiceGatewaySettings,
+  VoiceGatewaySettingsPatch,
+} from "./voiceGateway.ts";
+import {
   DisabledSkills,
   DisabledSkillsProjectOverride,
   McpServerConfig,
@@ -1492,6 +1497,9 @@ export const ServerSettings = Schema.Struct({
       Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
     ),
   ),
+  voiceGateway: VoiceGatewaySettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed({ ...VOICE_GATEWAY_DEFAULTS })),
+  ),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),
@@ -2225,6 +2233,7 @@ export const ServerSettingsPatch = Schema.Struct({
       elevenlabs: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
+  voiceGateway: Schema.optionalKey(VoiceGatewaySettingsPatch),
   speechModelId: Schema.optionalKey(Schema.String),
   speechAcceleration: Schema.optionalKey(SpeechAcceleration),
   speechModelUnloadTimeout: Schema.optionalKey(SpeechModelUnloadTimeout),

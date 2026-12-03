@@ -23,6 +23,18 @@ In **Settings → Voice → Transcription**, filter by language, download a mode
 - Configure tap vs. hold behavior in **Settings → Voice → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
 - Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
 
+## Voice mode
+
+Voice mode is a spoken conversation with a thread on the Mac app, web and iPhone: you talk, what you said is sent as a normal message, and replies are read aloud while they are written. Everything stays in the thread's transcript.
+
+- **Set up**: In **Settings → Voice → Voice mode**, enter the address of a speech server that offers OpenAI-style `/v1/audio/transcriptions` and `/v1/audio/speech`, such as Switchboard's Voice Gateway. The setting belongs to an environment, and the environment calls the server, so a server that only admits one caller must admit that machine. Use **Test** to check both directions.
+- **Talk**: Press the waveform button between the microphone and **Send**; press it again to stop. Pause to send; **Pause before sending** sets how long (two seconds by default). Anything already in the composer, including attachments, is sent with what you say.
+- **Smart listening** (off by default): Sends sooner when you sound finished and waits out the pause when you don't. It judges the sound of your voice with the open source [Smart Turn](https://github.com/pipecat-ai/smart-turn) model, which runs on the environment and is downloaded once when you turn it on.
+- **Microphone sensitivity** (Medium by default): Low and Medium ignore distant voices, and anything much quieter than you have been in this conversation. Choose High if you speak softly. Voice mode does not recognize who is speaking.
+- **Interrupt by talking** (on by default): Talk over a reply for about half a second to stop it; what you say is sent. A noise that turns out not to be you lets the reply carry on. This needs headphones or echo cancellation, such as a recent iPhone or the desktop app; otherwise the microphone is off while a reply is read. **Skip** also stops reading. Code blocks and tables are not read.
+- **Answer on screen**: Voice mode never answers approvals or questions. It tells you one is open and waits.
+- **It stops** when you leave the thread, when the gateway or microphone fails, and, on iPhone, when the app goes to the background or you start dictating.
+
 ## Improve recognition and cleanup
 
 - **Language & translation**: Pick a language or **Auto** (plus **Translate to English** where supported).

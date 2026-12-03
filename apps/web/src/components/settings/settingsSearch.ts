@@ -685,6 +685,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "voice-gateway",
+    title: msg("Voice mode"),
+    to: "/settings/voice",
+    searchTerms: [
+      msg("hands-free conversation switchboard voice gateway stt tts speak aloud server address"),
+    ],
+  },
+  {
     id: "voice-microphone",
     title: msg("Microphone"),
     to: "/settings/voice",
