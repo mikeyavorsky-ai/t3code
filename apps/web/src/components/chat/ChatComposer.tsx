@@ -190,6 +190,7 @@ import {
   ComposerSpeechControls,
   ComposerSpeechNotice,
 } from "./ComposerSpeechButton";
+import { ComposerVoiceModeControl } from "./ComposerVoiceModeControl";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
@@ -2894,6 +2895,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submitComposerRef.current = (mode, intent, options) =>
       submitComposerStable(undefined, mode, intent, options);
   }, [submitComposerStable]);
+  // What was said joins anything already in the composer, so a failed send leaves it there.
+  const submitVoiceModeText = (text: string) => {
+    const { value } = readComposerSnapshot();
+    const added = value.trim() === "" ? text : `${value.trimEnd()}\n\n${text}`;
+    const applied = applyPromptReplacement(0, value.length, added, {
+      expectedText: value,
+      focusEditorAfterReplace: false,
+    });
+    if (applied) submitComposerRef.current();
+  };
   useDictationSubmissionShortcut({
     enabled: voiceInputActive && !speechInput.preparing,
     formRef: composerFormRef,
@@ -4997,6 +5008,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
                     {speechControls}
+                    <ComposerVoiceModeControl
+                      environmentId={environmentId}
+                      threadId={activeThreadId}
+                      newThread={routeKind === "draft"}
+                      running={phase === "running" || phase === "connecting"}
+                      needsAttention={pendingApprovals.length > 0 || pendingUserInputs.length > 0}
+                      paused={
+                        voiceInputActive ||
+                        isEditingQueuedMessage ||
+                        environmentUnavailable !== null
+                      }
+                      presented={!hiddenThread}
+                      submit={submitVoiceModeText}
+                      disabled={dictationDisabled}
+                      hidden={speechInput.state.phase !== "idle"}
+                    />
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}
                       open={speechInput.setup.open}

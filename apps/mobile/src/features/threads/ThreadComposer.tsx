@@ -16,6 +16,7 @@ import {
   AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  VOICE_GATEWAY_DEFAULTS,
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
@@ -130,6 +131,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
+import { VoiceModeButton, VoiceModeStatus } from "../voice-mode/VoiceModeControls";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
@@ -709,6 +711,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     });
   };
 
+  // What was said joins anything already in the composer, so a failed send leaves it there.
+  const submitVoiceModeText = async (text: string) => {
+    await inputRef.current?.flushPendingInput();
+    const draft = getComposerDraftSnapshot(composerDraftKey).text;
+    setComposerDraftText(
+      composerDraftKey,
+      draft.trim() === "" ? text : `${draft.trimEnd()}\n\n${text}`,
+    );
+    if (!isSubmissionLocked && sendBlockedReason === null && !modelUnavailable)
+      await onSendMessage();
+  };
+
   const nativeImageSubmit = useSubmitAfterNativeImages({
     draftKey: composerDraftKey,
     readResetGeneration,
@@ -959,6 +973,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             paddingVertical: surfacePaddingVertical,
           }}
         >
+          <VoiceModeStatus threadId={props.selectedThread.id} />
           {showsCommandMenu ? dictationError : null}
           {showAttachmentStrip ? editingAttachments : null}
           {attachmentBlockReason !== null ? (
@@ -1240,6 +1255,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onStart={startVoiceInput}
                   onStop={voiceInput.stop}
                   onCancel={voiceInput.cancel}
+                />
+                <VoiceModeButton
+                  environmentId={props.environmentId}
+                  threadId={props.selectedThread.id}
+                  isNew={Boolean(props.isDraft)}
+                  settings={props.serverConfig?.settings.voiceGateway ?? VOICE_GATEWAY_DEFAULTS}
+                  disabled={
+                    isSubmissionLocked ||
+                    !props.canOperateThread ||
+                    props.connectionState !== "connected"
+                  }
+                  large={usesLargeControls}
+                  submit={submitVoiceModeText}
                 />
                 {showStopAction && !dictationOwnsSend ? (
                   <ComposerActionButton

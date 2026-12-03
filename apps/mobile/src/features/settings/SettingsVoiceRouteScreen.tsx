@@ -37,6 +37,7 @@ import {
 } from "../voice-input/voiceDestination";
 import { EnvironmentVoiceStatus, LocalModelChoice, VoiceStatusRow } from "./VoiceModelSection";
 import { CloudVoiceChoice, CloudVoiceSheet, CloudVoiceStatus } from "./CloudVoiceSection";
+import { VoiceGatewaySections } from "./VoiceGatewaySection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
@@ -344,6 +345,7 @@ export function SettingsVoiceRouteScreen() {
             onClose={() => setCloudSheet(null)}
           />
         ) : null}
+        <VoiceGatewaySections environments={environments} />
         {permission === "ask" || permission === "denied" ? (
           <SettingsSection
             title={gt`Microphone access`}

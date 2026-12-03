@@ -45,7 +45,7 @@ const isTextGenerationError = Schema.is(TextGenerationError);
 // far past any dictation, rather than the default API limit.
 const MAX_TRANSCRIBE_BODY_BYTES = 1024 * 1024 * 1024;
 
-const bodyLimit = Layer.succeed(EnvironmentVoiceBodyLimit, (effect) =>
+export const bodyLimit = Layer.succeed(EnvironmentVoiceBodyLimit, (effect) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     if (Number(request.headers["content-length"]) > MAX_TRANSCRIBE_BODY_BYTES)

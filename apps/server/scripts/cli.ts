@@ -88,6 +88,11 @@ const buildCmd = Command.make(
         }),
       );
 
+      yield* fs.copyFile(
+        path.join(serverDir, "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm"),
+        path.join(serverDir, "dist/turn-detector.wasm"),
+      );
+
       const webDist = path.join(repoRoot, "apps/web/dist");
       const clientTarget = path.join(serverDir, "dist/client");
 
