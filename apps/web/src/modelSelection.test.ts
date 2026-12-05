@@ -573,6 +573,43 @@ describe("default model settings and new-thread composer parity", () => {
   );
 });
 
+describe("hidden model on a started thread", () => {
+  const instanceId = ProviderInstanceId.make("pi");
+  const pickedModel = "anthropic/claude-haiku-4-5";
+  const providers = [
+    provider({
+      provider: ProviderDriverKind.make("pi"),
+      instanceId: "pi",
+      models: ["default", pickedModel, "ds4/deepseek-v4-flash"],
+    }),
+  ];
+  const settings: UnifiedSettings = {
+    ...settingsWithProviderInstances(),
+    providerModelPreferences: {
+      [instanceId]: { hiddenModels: [pickedModel], modelOrder: [] },
+    },
+  };
+  const composerModel = (threadStarted: boolean) =>
+    deriveEffectiveComposerModelState({
+      threadStarted,
+      draft: null,
+      providers,
+      selectedProvider: ProviderDriverKind.make("pi"),
+      selectedInstanceId: instanceId,
+      threadModelSelection: createModelSelection(instanceId, pickedModel),
+      projectModelSelection: null,
+      settings,
+    }).selectedModel;
+
+  it("keeps the thread's model instead of switching to Pi default", () => {
+    expect(composerModel(true)).toBe(pickedModel);
+  });
+
+  it("still moves a new thread off a hidden default", () => {
+    expect(composerModel(false)).toBe("default");
+  });
+});
+
 describe("composer fallback to another instance of the same driver", () => {
   const claude = ProviderDriverKind.make("claudeAgent");
   const disabled = ProviderInstanceId.make("claudeAgent");

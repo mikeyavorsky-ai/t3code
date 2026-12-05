@@ -206,6 +206,8 @@ export function getAppModelOptionsForInstance(
   settings: UnifiedSettings,
   entry: ProviderInstanceEntry,
   selectedModel?: string | null,
+  // The composer resolves hidden picks away except a started thread's own model, which it shows.
+  displayOptions?: { readonly showHiddenSelection?: boolean },
 ): AppModelOption[] {
   const options: AppModelOption[] = entry.models
     .filter((model) => !model.isCustom)
@@ -233,7 +235,14 @@ export function getAppModelOptionsForInstance(
     });
   }
 
-  const preferences = readInstanceModelPreferences(settings, entry.instanceId);
+  const storedPreferences = readInstanceModelPreferences(settings, entry.instanceId);
+  const preferences =
+    displayOptions?.showHiddenSelection && selectedModel
+      ? {
+          ...storedPreferences,
+          hiddenModels: storedPreferences.hiddenModels.filter((slug) => slug !== selectedModel),
+        }
+      : storedPreferences;
   return appendUnavailableDynamicModelSelection(
     applyInstanceModelPreferences(options, preferences),
     entry.models,
@@ -262,12 +271,25 @@ export function resolveAppModelSelectionForInstance(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
   selectedModel: string | null | undefined,
-  resolutionOptions?: { readonly preserveUnavailableSelection?: boolean },
+  resolutionOptions?: {
+    readonly preserveUnavailableSelection?: boolean;
+    /** Hiding a model affects new picks only; a started thread keeps running on its model. */
+    readonly keepHiddenSelection?: boolean;
+  },
 ): string | null {
   const entry = deriveProviderInstanceEntries(providers).find(
     (candidate) => candidate.instanceId === instanceId,
   );
   if (!entry) return null;
+  if (resolutionOptions?.keepHiddenSelection) {
+    const hiddenSelection = resolveSelectableModel(entry.driverKind, selectedModel, entry.models);
+    if (
+      hiddenSelection &&
+      readInstanceModelPreferences(settings, instanceId).hiddenModels.includes(hiddenSelection)
+    ) {
+      return hiddenSelection;
+    }
+  }
   const options = getAppModelOptionsForInstance(
     settings,
     entry,
