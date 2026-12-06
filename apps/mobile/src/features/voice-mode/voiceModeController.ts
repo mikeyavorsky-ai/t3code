@@ -4,6 +4,7 @@ import {
   transcribeWithVoiceGateway,
   VoiceModeSession,
   VoiceModeStore,
+  type VoiceModeHost,
 } from "@t3tools/client-runtime/voice-mode";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentId, ThreadId, VoiceGatewaySettings } from "@t3tools/contracts";
@@ -22,7 +23,7 @@ import { createNativeVoiceModeMicrophone, createNativeVoiceModePlayer } from "./
 const KEEP_AWAKE_TAG = "voice-mode";
 export const voiceModeStore = new VoiceModeStore();
 
-type Submit = (text: string) => void | Promise<void>;
+type Submit = VoiceModeHost["submit"];
 const composers = new Map<ThreadId, Submit>();
 const waiting = new Map<ThreadId, () => void>();
 
@@ -36,10 +37,14 @@ export function registerVoiceModeComposer(threadId: ThreadId, submit: Submit) {
   };
 }
 
-export async function submitToVoiceModeComposer(threadId: ThreadId, text: string) {
+export async function submitToVoiceModeComposer(
+  threadId: ThreadId,
+  text: string,
+  options: Parameters<Submit>[1],
+) {
   if (!composers.has(threadId))
     await new Promise<void>((resolve) => waiting.set(threadId, resolve));
-  await composers.get(threadId)?.(text);
+  await composers.get(threadId)?.(text, options);
 }
 
 export function startVoiceMode(

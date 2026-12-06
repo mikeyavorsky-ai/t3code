@@ -5,6 +5,7 @@ import {
   transcribeWithVoiceGateway,
   VoiceModeSession,
   VoiceModeStore,
+  type VoiceModeHost,
 } from "@t3tools/client-runtime/voice-mode";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -78,7 +79,7 @@ export function useVoiceMode(input: {
   readonly paused: boolean;
   /** False while this composer stays mounted out of sight. */
   readonly presented: boolean;
-  readonly submit: (text: string) => void;
+  readonly submit: VoiceModeHost["submit"];
 }) {
   const navigate = useNavigate();
   const { environmentId, threadId, running, needsAttention, paused, presented } = input;
@@ -90,6 +91,7 @@ export function useVoiceMode(input: {
     session?.getSnapshot ?? readNothing,
   );
   const phase = snapshot?.phase ?? null;
+  const turningOff = snapshot?.turningOff ?? false;
   const gatewayUrl = useEnvironment(environmentId)?.serverConfig?.settings.voiceGateway.url ?? "";
   const connected = Option.isSome(usePreparedConnection(environmentId));
   const submit = useStableCallback(input.submit);
@@ -124,9 +126,10 @@ export function useVoiceMode(input: {
   return {
     phase,
     session,
+    turningOff,
     connected,
     toggle: () => {
-      if (session) return session.stop();
+      if (session) return session.turnOff();
       if (threadId === null) return;
       if (normalizeVoiceGatewayUrl(gatewayUrl) === null) {
         void navigate({ to: "/settings/voice", hash: "voice-gateway" });

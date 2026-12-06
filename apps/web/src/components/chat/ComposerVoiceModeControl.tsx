@@ -66,9 +66,9 @@ export function ComposerVoiceModeControl({
   readonly hidden: boolean;
 }) {
   const gt = useGT();
-  const { phase, session, connected, toggle } = useVoiceMode(input);
-  const active = session !== null;
-  if (hidden && !active) return null;
+  const { phase, session, turningOff, connected, toggle } = useVoiceMode(input);
+  const active = session !== null && !turningOff;
+  if (hidden && session === null) return null;
   const label = active ? gt`Turn off voice mode` : gt`Turn on voice mode`;
   return (
     <>
@@ -81,7 +81,9 @@ export function ComposerVoiceModeControl({
             variant={active ? "default" : "ghost"}
             aria-label={label}
             aria-pressed={active}
-            disabled={!active && (disabled || !connected || input.threadId === null)}
+            disabled={
+              turningOff || (!active && (disabled || !connected || input.threadId === null))
+            }
             onPointerDown={(event) => event.preventDefault()}
             onClick={toggle}
             className="shrink-0"

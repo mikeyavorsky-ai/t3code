@@ -49,13 +49,22 @@ function setup(
     attentionNotice: "Look at the screen.",
     microphone: {
       open: async () => {},
-      listen: ({ signal, onHearing, onMicrophone, overPlayback }) =>
+      listen: ({ signal, finish, onHearing, onMicrophone, overPlayback }) =>
         new Promise((resolve) => {
           if (signal.aborted) return resolve(null);
-          const entry = { resolve, onHearing, onMicrophone };
+          let hearing = false;
+          const entry = {
+            resolve,
+            onHearing: (value: boolean) => {
+              hearing = value;
+              onHearing(value);
+            },
+            onMicrophone,
+          };
           listens.push(entry);
           overPlayback?.onReady();
           signal.addEventListener("abort", () => resolve(null));
+          finish?.addEventListener("abort", () => resolve(hearing ? new Float32Array(16) : null));
         }),
       close,
     },
@@ -77,12 +86,16 @@ function setup(
     }),
     onStopped,
   });
-  const detach = session.attachHost({ submit: (text) => void submitted.push(text) });
+  const drafted: string[] = [];
+  const detach = session.attachHost({
+    submit: (text, { send }) => void (send ? submitted : drafted).push(text),
+  });
   const running = session.run();
   return {
     session,
     spoken,
     submitted,
+    drafted,
     transcribe,
     speak,
     close,
@@ -218,6 +231,31 @@ describe("voice mode session", () => {
     expect(stopped.submitted).toEqual([]);
   });
 
+  it("drafts what was already said after being turned off, then reads nothing aloud", async () => {
+    const test = setup();
+    const first = Promise.withResolvers<string>();
+    test.transcribe.mockReturnValueOnce(first.promise);
+    await vi.waitFor(() => expect(test.listenCount()).toBe(1));
+    test.microphone().resolve(new Float32Array(16));
+    await vi.waitFor(() => expect(test.listenCount()).toBe(2));
+    test.transcribe.mockResolvedValueOnce("and one more thing");
+    test.microphone().onHearing(true);
+
+    test.session.turnOff();
+    expect(test.session.getSnapshot()).toMatchObject({ phase: "transcribing", turningOff: true });
+    await vi.waitFor(() => expect(test.close).toHaveBeenCalled());
+    test.session.observe(thread([reply("a", "A reply nobody hears.")]));
+    expect(test.onStopped).not.toHaveBeenCalled();
+    first.resolve("first thought");
+    await test.running;
+
+    expect(test.submitted).toEqual([]);
+    expect(test.drafted).toEqual(["first thought", "and one more thing"]);
+    expect(test.spoken).toEqual([]);
+    expect(test.listenCount()).toBe(2);
+    expect(test.onStopped).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
   it("survives its composer remounting but not its composer leaving", async () => {
     vi.useFakeTimers();
     try {
@@ -245,6 +283,14 @@ describe("talking over a reply", () => {
     await vi.waitFor(() => expect(test.session.getSnapshot().phase).toBe("hearing"));
     return test;
   };
+
+  it("is cut short by turning off, drafting what was said so far", async () => {
+    const test = await start();
+    test.session.turnOff();
+    await test.running;
+    expect(test.drafted).toEqual(["hello there"]);
+    expect(test.spoken).toEqual(["The tests all pass now."]);
+  });
 
   it("stops it, skips the rest, and sends what was said", async () => {
     const test = await start();
