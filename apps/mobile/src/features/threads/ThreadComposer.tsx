@@ -623,14 +623,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   };
 
   // What was said joins anything already in the composer, so a failed send leaves it there.
-  const submitVoiceModeText = async (text: string) => {
+  const submitVoiceModeText = async (text: string, { send }: { readonly send: boolean }) => {
     await inputRef.current?.flushPendingInput();
     const draft = getComposerDraftSnapshot(composerDraftKey).text;
     setComposerDraftText(
       composerDraftKey,
       draft.trim() === "" ? text : `${draft.trimEnd()}\n\n${text}`,
     );
-    if (!isSubmissionLocked && sendBlockedReason === null && !modelUnavailable)
+    if (send && !isSubmissionLocked && sendBlockedReason === null && !modelUnavailable)
       await onSendMessage();
   };
 

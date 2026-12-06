@@ -1,4 +1,4 @@
-import type { VoiceModePhase } from "@t3tools/client-runtime/voice-mode";
+import type { VoiceModeHost, VoiceModePhase } from "@t3tools/client-runtime/voice-mode";
 import {
   normalizeVoiceGatewayUrl,
   type EnvironmentId,
@@ -57,7 +57,10 @@ export function VoiceModePresence(props: {
   const session = useVoiceModeSession(threadId);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- offers this screen to the conversation that outlives it
   useEffect(
-    () => session?.attachHost({ submit: (text) => submitToVoiceModeComposer(threadId, text) }),
+    () =>
+      session?.attachHost({
+        submit: (text, options) => submitToVoiceModeComposer(threadId, text, options),
+      }),
     [session, threadId],
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- feeds streamed replies to the conversation without rendering the screen per token
@@ -93,12 +96,17 @@ export function VoiceModeButton(props: {
   readonly settings: VoiceGatewaySettings;
   readonly disabled: boolean;
   readonly large: boolean;
-  readonly submit: (text: string) => void | Promise<void>;
+  readonly submit: VoiceModeHost["submit"];
 }) {
   const gt = useGT();
   const navigation = useNavigation();
   const { threadId } = props;
   const session = useVoiceModeSession(threadId);
+  const snapshot = useSyncExternalStore(
+    session?.subscribe ?? subscribeNothing,
+    session?.getSnapshot ?? readNothing,
+  );
+  const turningOff = snapshot?.turningOff ?? false;
   const submit = useEffectEvent(props.submit);
   const settingsRef = useRef(props.settings);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a running conversation reads the settings before each utterance
@@ -107,10 +115,13 @@ export function VoiceModeButton(props: {
   }, [props.settings]);
   const readListening = () => settingsRef.current;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- offers the mounted composer to a conversation that can outlive it
-  useEffect(() => registerVoiceModeComposer(threadId, (text) => submit(text)), [threadId]);
+  useEffect(
+    () => registerVoiceModeComposer(threadId, (text, options) => submit(text, options)),
+    [threadId],
+  );
   if (Platform.OS !== "ios" || !voiceModeSupported) return null;
-  const active = session !== null;
-  const disabled = !active && props.disabled;
+  const active = session !== null && !turningOff;
+  const disabled = turningOff || (!active && props.disabled);
   return (
     <Pressable
       accessibilityLabel={active ? gt`Turn off voice mode` : gt`Turn on voice mode`}
@@ -120,7 +131,7 @@ export function VoiceModeButton(props: {
       disabled={disabled}
       style={{ opacity: disabled ? 0.4 : 1 }}
       onPress={() => {
-        if (session) session.stop();
+        if (session) session.turnOff();
         else if (normalizeVoiceGatewayUrl(props.settings.url) === null)
           navigation.navigate("SettingsVoice");
         else startVoiceMode(props.environmentId, threadId, props.isNew, readListening);

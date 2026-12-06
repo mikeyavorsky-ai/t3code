@@ -2632,14 +2632,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       submitComposerStable(undefined, mode, intent, options);
   }, [submitComposerStable]);
   // What was said joins anything already in the composer, so a failed send leaves it there.
-  const submitVoiceModeText = (text: string) => {
+  const submitVoiceModeText = (text: string, { send }: { readonly send: boolean }) => {
     const { value } = readComposerSnapshot();
     const added = value.trim() === "" ? text : `${value.trimEnd()}\n\n${text}`;
     const applied = applyPromptReplacement(0, value.length, added, {
       expectedText: value,
-      focusEditorAfterReplace: false,
+      focusEditorAfterReplace: !send,
     });
-    if (applied) submitComposerRef.current();
+    if (applied && send) submitComposerRef.current();
   };
   useDictationSubmissionShortcut({
     enabled: voiceInputActive && !speechInput.preparing,

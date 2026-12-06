@@ -86,3 +86,17 @@ it("waits out the pause for an unfinished thought, a failed check, or a late ans
   await settle();
   expect(utterances).toHaveLength(0);
 });
+
+it("hands over an utterance cut short, and nothing when nobody is talking", () => {
+  const listen = createUtteranceListener({
+    onLevel: () => {},
+    onHearing: () => {},
+    onUtterance: () => {},
+    pauseMs: 900,
+    quietestDbfs: -42,
+  });
+  for (let at = 0; at < 40; at++) listen(frame(0.0005));
+  expect(listen.flush()).toBeNull();
+  for (let at = 0; at < 10; at++) listen(frame(0.5));
+  expect(listen.flush()?.length).toBeGreaterThan(FRAME * 10);
+});

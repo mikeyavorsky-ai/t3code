@@ -103,7 +103,8 @@ export function createNativeVoiceModeMicrophone(onTaken: () => void): VoiceModeM
   const record = async (
     token: ReturnType<typeof acquireAudioSession>,
     {
-      signal,
+      signal: cancelled,
+      finish,
       onLevel,
       onHearing,
       onMicrophone,
@@ -114,6 +115,7 @@ export function createNativeVoiceModeMicrophone(onTaken: () => void): VoiceModeM
       isTurnComplete,
     }: Parameters<VoiceModeMicrophone["listen"]>[0],
   ): Promise<Float32Array | null> => {
+    const signal = finish ? AbortSignal.any([cancelled, finish]) : cancelled;
     const detector = new UtteranceDetector(pauseMs, quietestDbfs, startVoicedMs);
     const checkTurn = createTurnCheck({ detector, isTurnComplete });
     let heard = false;
@@ -175,6 +177,8 @@ export function createNativeVoiceModeMicrophone(onTaken: () => void): VoiceModeM
         heard = event === "ended" || (turnComplete && detector.hearing);
         if (!heard && !detector.hearing && measuredMs > MAX_SILENT_MS) break;
       }
+      // Cut short: keep what was said so far.
+      if (finish?.aborted && !cancelled.aborted) heard = detector.hearing;
     } finally {
       await recorder.stop().catch(() => {});
       uri = recorder.uri;
@@ -200,7 +204,7 @@ export function createNativeVoiceModeMicrophone(onTaken: () => void): VoiceModeM
       // Held across recordings: releasing it would cut off a reply playing meanwhile.
       const token = acquireAudioSession("recording", onTaken);
       try {
-        while (!input.signal.aborted) {
+        while (!input.signal.aborted && !input.finish?.aborted) {
           const samples = await record(token, input);
           if (samples && samples.length > 0) return samples;
           if (input.overPlayback && playingUnder !== token) return null;

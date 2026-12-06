@@ -33,6 +33,7 @@ Voice mode is a spoken conversation with a thread on the Mac app, web and iPhone
 - **Microphone sensitivity** (Medium by default): Low and Medium ignore distant voices, and anything much quieter than you have been in this conversation. Choose High if you speak softly. Voice mode does not recognize who is speaking.
 - **Interrupt by talking** (on by default): Talk over a reply for about half a second to stop it; what you say is sent. A noise that turns out not to be you lets the reply carry on. This needs headphones or echo cancellation, such as a recent iPhone or the desktop app; otherwise the microphone is off while a reply is read. **Skip** also stops reading. Code blocks and tables are not read.
 - **Answer on screen**: Voice mode never answers approvals or questions. It tells you one is open and waits.
+- **Turning it off**: Voice mode stops listening and reading at once, but what you already said, even mid-sentence, is still transcribed into the text box, unsent, so you can finish the thought by typing.
 - **It stops** when you leave the thread, when the gateway or microphone fails, and, on iPhone, when the app goes to the background or you start dictating.
 
 ## Improve recognition and cleanup

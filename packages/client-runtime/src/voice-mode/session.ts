@@ -10,6 +10,8 @@ export interface VoiceModeMicrophone {
   /** Resolves with one utterance as 16 kHz mono samples, or null once `signal` aborts. */
   readonly listen: (input: {
     readonly signal: AbortSignal;
+    /** Ends listening early, resolving with the speech heard so far, or null when there is none. */
+    readonly finish?: AbortSignal | undefined;
     readonly onLevel: (level: number) => void;
     readonly onHearing: (hearing: boolean) => void;
     /** Names the input once recording starts, when the platform can tell. */
@@ -44,9 +46,10 @@ export interface VoiceModeGatewayClient {
   readonly detectTurn: (samples: Float32Array, signal: AbortSignal) => Promise<number>;
 }
 
-/** The composer showing the conversation; it submits what was said as an ordinary message. */
+/** The composer showing the conversation; what was said joins its draft. */
 export interface VoiceModeHost {
-  readonly submit: (text: string) => void | Promise<void>;
+  /** Sends the draft as an ordinary message unless `send` is false. */
+  readonly submit: (text: string, options: { readonly send: boolean }) => void | Promise<void>;
 }
 
 export interface VoiceModeThreadState {
@@ -75,6 +78,8 @@ export type VoiceModePhase =
 export interface VoiceModeSnapshot {
   readonly threadId: string;
   readonly phase: VoiceModePhase;
+  /** Turned off, still sending what was already said. */
+  readonly turningOff: boolean;
 }
 
 export interface VoiceModeSessionInput {
@@ -113,6 +118,7 @@ const delay = (ms: number, signal: AbortSignal) =>
  */
 export class VoiceModeSession {
   private readonly lifetime = new AbortController();
+  private readonly turnedOff = new AbortController();
   private readonly reader: ReplyReader;
   private readonly listeners = new Set<() => void>();
   private readonly levelListeners = new Set<() => void>();
@@ -127,6 +133,7 @@ export class VoiceModeSession {
   private speaking: AbortController | null = null;
   private hearing = false;
   private opened = false;
+  private released = false;
   private transcribing = 0;
   private submissions: Promise<void> = Promise.resolve();
   private level = 0;
@@ -137,7 +144,7 @@ export class VoiceModeSession {
   constructor(input: VoiceModeSessionInput) {
     this.input = input;
     this.reader = new ReplyReader(input.newThread);
-    this.snapshot = { threadId: input.threadId, phase: "starting" };
+    this.snapshot = { threadId: input.threadId, phase: "starting", turningOff: false };
   }
 
   readonly getSnapshot = () => this.snapshot;
@@ -157,7 +164,10 @@ export class VoiceModeSession {
     try {
       await this.input.microphone.open(signal);
       this.opened = true;
-      while (!signal.aborted) await this.step(signal);
+      while (!signal.aborted && !this.turnedOff.signal.aborted) await this.step(signal);
+      this.release();
+      await this.submissions;
+      this.stop();
     } catch (error) {
       this.stop(signal.aborted ? undefined : error);
     }
@@ -181,6 +191,7 @@ export class VoiceModeSession {
     const samples = await this.input.microphone.listen({
       pauseMs,
       quietestDbfs,
+      finish: this.turnedOff.signal,
       isTurnComplete: smartListening
         ? async (said) => (await this.input.gateway.detectTurn(said, signal)) >= TURN_COMPLETE
         : undefined,
@@ -227,7 +238,9 @@ export class VoiceModeSession {
         accepted.resolve(true);
         // Sending now would answer an open approval or land in someone's queued edit.
         while ((!this.host || this.blocked) && !signal.aborted) await this.wake.promise;
-        if (!signal.aborted) await this.host?.submit(text);
+        // Once turned off, the conversation is typed: the user finishes the thought.
+        if (!signal.aborted)
+          await this.host?.submit(text, { send: !this.turnedOff.signal.aborted });
       })
       .catch((error: unknown) => this.stop(error))
       .finally(() => {
@@ -255,6 +268,7 @@ export class VoiceModeSession {
       ),
       startVoicedMs: INTERRUPT_VOICED_MS,
       overPlayback: { onReady: () => ready.resolve(true) },
+      finish: this.turnedOff.signal,
       isTurnComplete: smartListening
         ? async (said) => (await this.input.gateway.detectTurn(said, signal)) >= TURN_COMPLETE
         : undefined,
@@ -334,8 +348,10 @@ export class VoiceModeSession {
     if (this.lifetime.signal.aborted) return;
     const asked = thread.needsAttention && !this.thread.needsAttention;
     this.thread = thread;
-    if (thread.messages) this.queue.push(...this.reader.next(thread.messages));
-    if (asked) this.queue.push(this.input.attentionNotice);
+    if (!this.turnedOff.signal.aborted) {
+      if (thread.messages) this.queue.push(...this.reader.next(thread.messages));
+      if (asked) this.queue.push(this.input.attentionNotice);
+    }
     this.yieldMicrophone();
     this.publish();
     this.wakeUp();
@@ -364,6 +380,19 @@ export class VoiceModeSession {
     };
   }
 
+  /**
+   * Stops listening and reading aloud. Speech already heard, including an utterance in progress,
+   * is still transcribed into the draft, unsent, so the conversation carries on in text.
+   */
+  readonly turnOff = () => {
+    if (this.turnedOff.signal.aborted || this.lifetime.signal.aborted) return;
+    this.turnedOff.abort();
+    this.interrupt();
+    this.wakeUp();
+    this.publish();
+  };
+
+  /** Ends at once, dropping anything not yet sent. */
   readonly stop = (error?: unknown) => {
     if (this.lifetime.signal.aborted) return;
     this.hostGrace?.abort();
@@ -372,12 +401,18 @@ export class VoiceModeSession {
     this.wakeUp();
     this.setLevel(0);
     this.publish();
+    this.release();
+    this.input.onStopped(error);
+  };
+
+  private release() {
+    if (this.released) return;
+    this.released = true;
     void Promise.allSettled([
       Promise.resolve().then(() => this.input.microphone.close()),
       Promise.resolve().then(() => this.input.player.close()),
     ]);
-    this.input.onStopped(error);
-  };
+  }
 
   private get blocked() {
     return this.thread.needsAttention || this.thread.paused === true;
@@ -400,6 +435,7 @@ export class VoiceModeSession {
 
   private currentPhase(): VoiceModePhase {
     if (this.lifetime.signal.aborted) return "stopped";
+    if (this.turnedOff.signal.aborted) return "transcribing";
     if (!this.opened) return "starting";
     if (this.speaking) return "speaking";
     if (this.hearing) return "hearing";
@@ -411,8 +447,9 @@ export class VoiceModeSession {
 
   private publish() {
     const phase = this.currentPhase();
-    if (phase === this.snapshot.phase) return;
-    this.snapshot = { ...this.snapshot, phase };
+    const turningOff = this.turnedOff.signal.aborted && !this.lifetime.signal.aborted;
+    if (phase === this.snapshot.phase && turningOff === this.snapshot.turningOff) return;
+    this.snapshot = { ...this.snapshot, phase, turningOff };
     for (const listener of this.listeners) listener();
   }
 }

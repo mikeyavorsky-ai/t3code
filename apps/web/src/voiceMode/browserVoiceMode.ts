@@ -41,7 +41,7 @@ export function createUtteranceListener(input: {
     detector.reset();
     input.onUtterance(samples);
   };
-  return (frame: Float32Array) => {
+  const receive = (frame: Float32Array) => {
     const dbfs = pcmLevelDbfs(frame);
     input.onLevel(Math.max(0, Math.min(1, (dbfs + 60) / 45)));
     frames.push(frame);
@@ -58,6 +58,10 @@ export function createUtteranceListener(input: {
         kept -= frames.shift()!.length;
     }
   };
+  return Object.assign(receive, {
+    /** The utterance in progress, cut short; null when nobody is talking. */
+    flush: () => (detector.hearing ? joined() : null),
+  });
 }
 
 export function createBrowserVoiceModeMicrophone(): VoiceModeMicrophone {
@@ -105,7 +109,7 @@ export function createBrowserVoiceModeMicrophone(): VoiceModeMicrophone {
         throw error;
       }
     },
-    listen: ({ signal, overPlayback, ...utterance }) =>
+    listen: ({ signal, finish: finishSignal, overPlayback, ...utterance }) =>
       new Promise<Float32Array | null>((resolve, reject) => {
         if (failure) return reject(failure);
         if (signal.aborted) return resolve(null);
@@ -118,19 +122,22 @@ export function createBrowserVoiceModeMicrophone(): VoiceModeMicrophone {
           receive = null;
           fail = null;
           signal.removeEventListener("abort", cancel);
+          finishSignal?.removeEventListener("abort", cutShort);
           resolve(samples);
         };
         const cancel = () => finish(null);
+        const listener = createUtteranceListener({ ...utterance, onUtterance: finish });
+        const cutShort = () => finish(listener.flush());
+        if (finishSignal?.aborted) return cutShort();
         signal.addEventListener("abort", cancel, { once: true });
+        finishSignal?.addEventListener("abort", cutShort, { once: true });
         fail = (error) => {
           signal.removeEventListener("abort", cancel);
+          finishSignal?.removeEventListener("abort", cutShort);
           receive = null;
           reject(error);
         };
-        receive = createUtteranceListener({
-          ...utterance,
-          onUtterance: finish,
-        });
+        receive = listener;
       }),
     close,
   };
