@@ -1,5 +1,6 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
+import { requireOptionalNativeModule } from "expo";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
 import { File } from "expo-file-system";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -46,6 +47,10 @@ const VOICE_RECORDING_OPTIONS = {
   isMeteringEnabled: true,
   ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
 };
+
+const microphoneIsolation = requireOptionalNativeModule<{
+  isolateMicrophone?: (on: boolean) => Promise<boolean>;
+}>("T3VoiceTranscription");
 
 function keepScreenAwake(tag: string): () => void {
   const activation = activateKeepAwakeAsync(tag);
@@ -145,6 +150,8 @@ export const voiceInputAtom = Atom.make((get) => {
         const builtInMicFirst =
           Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";
         await activateAudioSession(token, { allowBluetoothRecording: !builtInMicFirst });
+        // iOS keeps voice mode's echo-cancelled input preference across sessions; left on, dictation records silence.
+        await microphoneIsolation?.isolateMicrophone?.(false).catch(() => false);
       } catch (error) {
         await releaseAudioSession(token).catch(() => {});
         throw error;
