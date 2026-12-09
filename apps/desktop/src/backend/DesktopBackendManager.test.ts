@@ -196,6 +196,7 @@ function makeTestInstance(input: MakeInstanceInput) {
       updateRequests: Stream.empty,
       updateCommits: Stream.empty,
       updateCancellations: Stream.empty,
+      updateChecks: Stream.empty,
       ...input.desktopTelemetryPublisher,
     }),
     DesktopBrowserHost.layer,

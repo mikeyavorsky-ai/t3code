@@ -185,6 +185,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Settings accept `environmentName`, and the descriptor's label follows it live. */
   environmentName: Schema.optionalKey(Schema.Boolean),
   desktopAppUpdate: Schema.optionalKey(Schema.Boolean),
+  /** Server answers server.getDesktopUpdateStatus from its desktop app's update checks. */
+  desktopUpdateStatus: Schema.optionalKey(Schema.Boolean),
   /** The desktop app switches update tracks when a server update request names one. */
   desktopAppChannelSwitch: Schema.optionalKey(Schema.Boolean),
   /** Subscribe to command output only when advertised; older servers never send it. */

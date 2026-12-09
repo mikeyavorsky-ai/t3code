@@ -411,6 +411,8 @@ import {
   ProviderRuntimeModeLimitsInput,
   ProviderRuntimeModeLimitsResult,
   ServerSelfUpdateError,
+  ServerDesktopUpdateStatus,
+  ServerDesktopUpdateStatusError,
   ServerNpmRelease,
   ServerNpmReleaseError,
   ServerNpmReleaseInput,
@@ -624,6 +626,7 @@ export const WS_METHODS = {
   serverProbe: "server.probe",
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
+  serverGetDesktopUpdateStatus: "server.getDesktopUpdateStatus",
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
@@ -973,6 +976,12 @@ const WsServerGetNpmReleaseRpc = Rpc.make(WS_METHODS.serverGetNpmRelease, {
   payload: ServerNpmReleaseInput,
   success: Schema.NullOr(ServerNpmRelease),
   error: Schema.Union([ServerNpmReleaseError, EnvironmentAuthorizationError]),
+});
+
+const WsServerGetDesktopUpdateStatusRpc = Rpc.make(WS_METHODS.serverGetDesktopUpdateStatus, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(ServerDesktopUpdateStatus),
+  error: Schema.Union([ServerDesktopUpdateStatusError, EnvironmentAuthorizationError]),
 });
 
 const WsServerUpdateServerRpc = Rpc.make(WS_METHODS.serverUpdateServer, {
@@ -2726,6 +2735,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderInstallRemoveRpc,
   WsServerUpdateServerRpc,
   WsServerGetNpmReleaseRpc,
+  WsServerGetDesktopUpdateStatusRpc,
   WsServerUpdateServerWithProgressRpc,
   WsServerCommitDesktopUpdateRpc,
   WsServerUpsertKeybindingRpc,

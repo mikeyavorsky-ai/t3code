@@ -1963,6 +1963,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverRunStorageCleanup,
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
+    /** The host desktop app's latest feed check, on servers advertising `desktopUpdateStatus`. */
+    desktopUpdateStatus: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:desktop-update-status",
+      tag: WS_METHODS.serverGetDesktopUpdateStatus,
+    }),
     prepareTriage: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:prepare-triage",
       tag: WS_METHODS.serverPrepareTriage,

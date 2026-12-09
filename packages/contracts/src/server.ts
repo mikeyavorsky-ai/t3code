@@ -1525,6 +1525,25 @@ export const ServerNpmRelease = Schema.Struct({
 });
 export type ServerNpmRelease = typeof ServerNpmRelease.Type;
 
+/**
+ * The host desktop app's answer from checking its own update feed on request.
+ * Privacy fork: clients compare against this instead of upstream's releases.
+ */
+export const ServerDesktopUpdateStatus = Schema.Struct({
+  /** A newer build the feed offers, or null when the app is up to date. */
+  availableVersion: Schema.NullOr(Schema.String),
+});
+export type ServerDesktopUpdateStatus = typeof ServerDesktopUpdateStatus.Type;
+
+export class ServerDesktopUpdateStatusError extends Schema.TaggedError<ServerDesktopUpdateStatusError>()(
+  "ServerDesktopUpdateStatusError",
+  { reason: Schema.String },
+) {
+  override get message(): string {
+    return this.reason;
+  }
+}
+
 export class ServerNpmReleaseError extends Schema.TaggedError<ServerNpmReleaseError>()(
   "ServerNpmReleaseError",
   { reason: Schema.String },

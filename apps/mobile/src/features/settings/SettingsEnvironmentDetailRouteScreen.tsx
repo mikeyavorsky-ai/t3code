@@ -77,6 +77,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const updateServer = useAtomCommand(serverEnvironment.updateServer);
   const updateProvider = useAtomCommand(serverEnvironment.updateProvider);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders);
+  const readDesktopUpdate = useAtomCommand(serverEnvironment.desktopUpdateStatus, {
+    reportFailure: false,
+  });
   const [connectionExpanded, setConnectionExpanded] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef(false);
@@ -342,8 +345,26 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       onPress={() => {
                         if (disabled) return;
                         const fromVersion = config.environment.serverVersion;
+                        const desktopUpdateStatus =
+                          config.environment.capabilities.desktopUpdateStatus === true;
                         void run("check", async () => {
-                          const exit = await checkRelease(async () => fromVersion);
+                          const exit = await checkRelease({
+                            readServerVersion: async () => fromVersion,
+                            ...(desktopUpdateStatus
+                              ? {
+                                  readDesktopUpdate: async () => {
+                                    const result = await readDesktopUpdate({
+                                      environmentId,
+                                      input: {},
+                                    });
+                                    if (AsyncResult.isFailure(result)) {
+                                      throw squashAtomCommandFailure(result);
+                                    }
+                                    return result.value;
+                                  },
+                                }
+                              : {}),
+                          });
                           // `run` owns the error message, so a failed lookup rethrows to it.
                           if (Exit.isFailure(exit)) throw Cause.squash(exit.cause);
                         });

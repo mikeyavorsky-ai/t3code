@@ -524,6 +524,14 @@ export const DesktopTelemetryCancelDesktopUpdate = Schema.Struct({
 });
 export type DesktopTelemetryCancelDesktopUpdate = typeof DesktopTelemetryCancelDesktopUpdate.Type;
 
+/** Privacy fork: check the feed now; the desktop answers with a report carrying `requestId`. */
+export const DesktopTelemetryCheckDesktopUpdate = Schema.Struct({
+  version: Schema.Literal(1),
+  type: Schema.Literal("checkDesktopUpdate"),
+  requestId: TrimmedNonEmptyString,
+});
+export type DesktopTelemetryCheckDesktopUpdate = typeof DesktopTelemetryCheckDesktopUpdate.Type;
+
 /** The server accepts requests; the desktop treats this as backend readiness. */
 export const DesktopTelemetryServerReady = Schema.Struct({
   version: Schema.Literal(1),
@@ -546,6 +554,7 @@ export const DesktopTelemetryControlMessage = Schema.Union([
   DesktopTelemetryRequestDesktopUpdate,
   DesktopTelemetryCommitDesktopUpdate,
   DesktopTelemetryCancelDesktopUpdate,
+  DesktopTelemetryCheckDesktopUpdate,
 ]);
 export type DesktopTelemetryControlMessage = typeof DesktopTelemetryControlMessage.Type;
 

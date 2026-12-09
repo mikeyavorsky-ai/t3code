@@ -415,6 +415,15 @@ export const listen: Effect.Effect<
 
   yield* Stream.runForEach(publisher.updateRequests, handleRequest).pipe(Effect.forkScoped);
 
+  // Privacy fork: a remote client's Check for updates; the tagged report answers it even when
+  // the updater skips the check, so the server never waits on a report that will not come.
+  yield* Stream.runForEach(publisher.updateChecks, (request) =>
+    updates.check("remote-client").pipe(
+      Effect.andThen(updates.getState),
+      Effect.flatMap((state) => publishReport(state, undefined, request.requestId)),
+    ),
+  ).pipe(Effect.forkScoped);
+
   yield* Stream.runForEach(publisher.updateCancellations, (cancellation) =>
     Effect.gen(function* () {
       const activeSignal = yield* Ref.modify(requestControlRef, (control) => {

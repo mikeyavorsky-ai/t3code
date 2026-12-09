@@ -97,6 +97,8 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
         DesktopTelemetryReceiver.layerTest({
           requestDesktopUpdate: (requestId) =>
             Deferred.succeed(requestIdDeferred, requestId).pipe(Effect.asVoid),
+          checkDesktopUpdate: (requestId) =>
+            Deferred.succeed(requestIdDeferred, requestId).pipe(Effect.asVoid),
           desktopUpdates: Effect.succeed({
             latest: Option.none<DesktopUpdateStatusReport>(),
             changes,
@@ -134,6 +136,31 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
 
       const retry = yield* service.run(() => Effect.void).pipe(Effect.flip);
       expect(retry.reason).not.toBe("A desktop app update is already in progress.");
+    }),
+  );
+
+  it.effect("answers a remote check from the desktop's fresh check of its feed", () =>
+    Effect.gen(function* () {
+      const check = (state: DesktopUpdateState, options: HarnessOptions = {}) =>
+        makeHarness({
+          ...options,
+          reports: (requestId) => [
+            report("background", makeState({ availableVersion: "9.9.9" })),
+            report(requestId, state),
+          ],
+        }).pipe(Effect.flatMap(({ service }) => service.status));
+      expect(yield* check(makeState({ availableVersion: "1.2.4" }))).toEqual({
+        availableVersion: "1.2.4",
+      });
+      expect(yield* check(makeState({ downloadedVersion: "1.2.3" }))).toEqual({
+        availableVersion: null,
+      });
+      expect(yield* check(makeState({ enabled: false }))).toBeNull();
+      expect(yield* check(makeState(), { mode: "web" })).toBeNull();
+      const failed = yield* check(
+        makeState({ status: "error", errorContext: "check", message: "feed unreachable" }),
+      ).pipe(Effect.flip);
+      expect(failed.reason).toBe("feed unreachable");
     }),
   );
 
