@@ -11,7 +11,7 @@ import { View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
-import { environmentSession } from "../../state/server.ts";
+import { environmentSession, serverEnvironment } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
@@ -26,6 +26,7 @@ export function EnvironmentScreen() {
   const { environmentId } = useRoute().params as SettingsRoutes["Environment"];
   const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
   const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
+  const updateState = useAtomValue(serverEnvironment.updateStateAtom(environmentId));
   const [expanded, setExpanded] = useState(false);
 
   if (presentation === null) {
@@ -47,22 +48,24 @@ export function EnvironmentScreen() {
     connected &&
     session?.authenticated === true &&
     sessionGrantsScope(session, AuthEnvironmentMaintainScope);
-  const permissionNotice = outdated
-    ? null
-    : !connected
-      ? m(msg("Connect this environment to manage it."))
-      : allowed
-        ? null
-        : failed || session === null || !session.authenticated
-          ? sessionPermissionsUnavailableMessage(
-              {
-                connected,
-                failed,
-                rejected: !failed && session?.authenticated === false,
-              },
-              m,
-            )
-          : m(msg("This connection does not have permission to manage the environment."));
+  // The server restarts mid-update, so connection flaps; the update section already says so.
+  const permissionNotice =
+    outdated || updateState.status === "running"
+      ? null
+      : !connected
+        ? m(msg("Connect this environment to manage it."))
+        : allowed
+          ? null
+          : failed || session === null || !session.authenticated
+            ? sessionPermissionsUnavailableMessage(
+                {
+                  connected,
+                  failed,
+                  rejected: !failed && session?.authenticated === false,
+                },
+                m,
+              )
+            : m(msg("This connection does not have permission to manage the environment."));
 
   return (
     <SettingsPage>

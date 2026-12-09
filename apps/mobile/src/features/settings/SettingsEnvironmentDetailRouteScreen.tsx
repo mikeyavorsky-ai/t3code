@@ -257,7 +257,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 environmentId={environmentId}
                 label={environment.environmentLabel}
               />
-            ) : !connected ? (
+            ) : running ? null : !connected ? (
               <Text className="px-2 text-sm text-foreground-muted">
                 <T>Connect this environment to manage it.</T>
               </Text>
