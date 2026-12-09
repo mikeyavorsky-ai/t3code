@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ServerDesktopUpdateStatus } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -12,6 +12,12 @@ import { findEnvironmentUpdate } from "./environment-maintenance";
 export interface EnvironmentReleaseCheck {
   readonly fromVersion: string;
   readonly targetVersion: string | null;
+}
+
+export interface EnvironmentReleaseLookup {
+  readonly readServerVersion: () => Promise<string>;
+  /** Privacy fork: the host desktop app's own feed; null falls back to the public releases. */
+  readonly readDesktopUpdate?: () => Promise<ServerDesktopUpdateStatus | null>;
 }
 
 export class EnvironmentUpdateCheckError extends Schema.TaggedError<EnvironmentUpdateCheckError>()(
@@ -34,13 +40,23 @@ const asError = (cause: unknown) =>
 /**
  * Looks up the newest T3 Code release for one environment. The atom is not
  * kept alive, so leaving the screen interrupts the lookup and aborts its fetch.
- * The argument reads the server version, which an outdated server only
+ * `readServerVersion` reads the server version, which an outdated server only
  * reports through a separate description request.
  */
 export const environmentReleaseCheckAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.fn((readServerVersion: () => Promise<string>) =>
+  Atom.fn(({ readServerVersion, readDesktopUpdate }: EnvironmentReleaseLookup) =>
     Effect.gen(function* () {
       const fromVersion = yield* Effect.tryPromise({ try: readServerVersion, catch: asError });
+      const desktop =
+        readDesktopUpdate === undefined
+          ? null
+          : yield* Effect.tryPromise({ try: readDesktopUpdate, catch: asError });
+      if (desktop !== null) {
+        return {
+          fromVersion,
+          targetVersion: desktop.availableVersion,
+        } satisfies EnvironmentReleaseCheck;
+      }
       const targetVersion = yield* Effect.tryPromise({
         try: (signal) => findEnvironmentUpdate(fromVersion, signal),
         catch: asError,

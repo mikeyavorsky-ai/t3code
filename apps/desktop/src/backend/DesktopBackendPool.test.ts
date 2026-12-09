@@ -190,6 +190,7 @@ function layerPool(
           updateRequests: Stream.empty,
           updateCommits: Stream.empty,
           updateCancellations: Stream.empty,
+          updateChecks: Stream.empty,
         }),
         DesktopBrowserHost.layer,
         Layer.mock(NetService.NetService, {}),

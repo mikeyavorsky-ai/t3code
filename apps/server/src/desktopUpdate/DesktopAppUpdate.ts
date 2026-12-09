@@ -2,6 +2,8 @@ import {
   ServerSelfUpdateError,
   type DesktopUpdateState,
   type DesktopUpdateStatusReport,
+  type ServerDesktopUpdateStatus,
+  ServerDesktopUpdateStatusError,
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
 } from "@t3tools/contracts";
@@ -20,6 +22,7 @@ import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetry
 
 const DESKTOP_UPDATE_TIMEOUT = Duration.minutes(20);
 const DESKTOP_INSTALL_TIMEOUT = Duration.minutes(2);
+const DESKTOP_CHECK_TIMEOUT = Duration.seconds(30);
 
 function desktopUpdateProgressStage(
   state: DesktopUpdateState,
@@ -46,6 +49,11 @@ export class DesktopAppUpdate extends Context.Service<
       ) => Effect.Effect<void, ServerSelfUpdateError>,
       trackSwitch?: DesktopTelemetryReceiver.DesktopTrackSwitch,
     ) => Effect.Effect<ServerSelfUpdateResult, ServerSelfUpdateError>;
+    /** Has the desktop app check its feed now; null when it has no updater (clients use their own lookup). */
+    readonly status: Effect.Effect<
+      ServerDesktopUpdateStatus | null,
+      ServerDesktopUpdateStatusError
+    >;
     /** Success stops the server; returns only on installation failure or timeout. */
     readonly commit: (
       requestId: string,
@@ -239,7 +247,50 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
     );
   });
 
-  return DesktopAppUpdate.of({ available, run, commit });
+  const statusFailure = (reason: string) => new ServerDesktopUpdateStatusError({ reason });
+  const status: DesktopAppUpdate["Service"]["status"] = Effect.gen(function* () {
+    if (!available) return null;
+    const requestId = yield* random
+      .uuidV4()
+      .pipe(Effect.mapError(() => statusFailure("Could not start an update check.")));
+    const report = yield* Effect.scoped(
+      Effect.gen(function* () {
+        // Subscribe before asking, so a fast answer is not missed.
+        const { changes } = yield* receiver.desktopUpdates;
+        yield* receiver
+          .checkDesktopUpdate(requestId)
+          .pipe(
+            Effect.mapError(() =>
+              statusFailure("Could not reach the desktop app on this machine."),
+            ),
+          );
+        return yield* changes.pipe(
+          Stream.filter((candidate) => candidate.requestId === requestId),
+          Stream.runHead,
+        );
+      }),
+    ).pipe(
+      Effect.timeout(DESKTOP_CHECK_TIMEOUT),
+      Effect.catchTags({
+        TimeoutError: () =>
+          Effect.fail(
+            statusFailure("The desktop app did not finish checking for updates in time."),
+          ),
+      }),
+    );
+    if (Option.isNone(report)) {
+      return yield* statusFailure("The desktop app stopped reporting its update check.");
+    }
+    const state = report.value.state;
+    if (!state.enabled) return null;
+    if (state.status === "error" && state.errorContext === "check") {
+      return yield* statusFailure(state.message ?? "The desktop app could not check for updates.");
+    }
+    const offered = state.availableVersion ?? state.downloadedVersion;
+    return { availableVersion: offered === state.currentVersion ? null : offered };
+  }).pipe(Effect.withSpan("desktopUpdate.desktopAppUpdate.status"));
+
+  return DesktopAppUpdate.of({ available, run, commit, status });
 });
 
 export const layer = Layer.effect(DesktopAppUpdate, make());

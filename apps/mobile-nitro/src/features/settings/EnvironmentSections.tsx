@@ -260,6 +260,23 @@ export function ServerUpdateSection(props: {
       }
       fromVersion = described.value.serverVersion;
     }
+    // Privacy fork: a desktop host answers from its own update feed; null means no feed answer yet.
+    if (!props.outdated && capabilities?.desktopUpdateStatus === true) {
+      const desktop = await runAtomCommand(appAtomRegistry, serverEnvironment.desktopUpdateStatus, {
+        environmentId: props.environmentId,
+        input: {},
+      });
+      if (desktop._tag !== "Success") {
+        setBusy(null);
+        setError(failureText(desktop, mNow));
+        return;
+      }
+      if (desktop.value !== null) {
+        setBusy(null);
+        setCheck({ fromVersion, targetVersion: desktop.value.availableVersion });
+        return;
+      }
+    }
     const result = await runAtomCommand(appAtomRegistry, checkEnvironmentUpdate, fromVersion);
     setBusy(null);
     if (result._tag === "Success") setCheck({ fromVersion, targetVersion: result.value });

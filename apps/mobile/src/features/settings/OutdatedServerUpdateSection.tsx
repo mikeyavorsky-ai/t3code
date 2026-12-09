@@ -46,10 +46,12 @@ export function OutdatedServerUpdateSection({
   function check() {
     if (busy) return;
     setCheckErrorDismissed(false);
-    startCheck(async () => {
-      const description = await describe(environmentId);
-      if (AsyncResult.isFailure(description)) throw squashAtomCommandFailure(description);
-      return description.value.serverVersion;
+    startCheck({
+      readServerVersion: async () => {
+        const description = await describe(environmentId);
+        if (AsyncResult.isFailure(description)) throw squashAtomCommandFailure(description);
+        return description.value.serverVersion;
+      },
     });
   }
 
