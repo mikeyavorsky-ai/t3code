@@ -96,7 +96,7 @@ One-time setup on each machine that installs T4 Code:
 
 For each release:
 
-1. Bump `version` in `apps/desktop/package.json` (e.g. `0.1.16`).
+1. Bump the release packages (desktop, server, web, contracts) together, e.g. `node scripts/update-release-package-versions.ts 0.1.17`. SSH hosts are matched against the desktop's version, so `t3 --version` must agree with it.
 2. Build with the feed set. Without it the app has no feed and `latest-mac.yml` is not written:
 
    ```sh
@@ -113,7 +113,7 @@ For each release:
      release/latest-mac.yml
    ```
 
-Builds made without the feed (0.1.15 and earlier) can't update themselves; install the first feed-enabled build from its DMG.
+Builds before 0.1.17 can't update themselves; install a newer one by hand. On a Mac, `scripts/t4/install-t4.sh [build.zip|build.dmg]` verifies the build, backs up the old app, swaps it in and relaunches T4 Code (`scripts/t4/relaunch-t4.sh` only relaunches). Both are safe to run from an agent inside T4 Code. A plain quit and `open` can silently fail: the app is single-instance, and a launch quits while the old app's processes still hold the lock.
 
 ### Linux AppImage prerequisites
 
