@@ -43,6 +43,7 @@ import { m, onLocaleChange } from "../i18n/messages.ts";
 import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
+import * as DesktopUpdateFeedToken from "./DesktopUpdateFeedToken.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
 import {
   normalizeDesktopUpdateReleaseNotes,
@@ -417,6 +418,7 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const policy = yield* DesktopUpdatePolicy.DesktopUpdatePolicy;
+  const feedToken = yield* DesktopUpdateFeedToken.DesktopUpdateFeedToken;
   // Any user can set the mock flag, so it never replaces an administrator's update source.
   const mockUpdates = config.mockUpdates && policy.message === null;
 
@@ -489,6 +491,30 @@ export const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => false),
           )
       : false;
+
+  // A GitHub feed with a keychain token is a private repository; see DesktopUpdateFeedToken.
+  const useKeychainTokenForGitHubFeed = Effect.fn("desktop.updates.useKeychainTokenForGitHubFeed")(
+    function* (appUpdateYmlConfig: Option.Option<AppUpdateYmlConfig>) {
+      if (Option.isNone(appUpdateYmlConfig)) return;
+      const { provider, owner, repo, releaseType, channel } = appUpdateYmlConfig.value;
+      if (provider !== "github" || !owner || !repo) return;
+      const repository = `${owner}/${repo}`;
+      const token = yield* feedToken.read(repository);
+      if (Option.isNone(token)) return;
+      // Only string fields: app-update.yml values parse as strings, and the download cache
+      // directory is still read from the file.
+      yield* electronUpdater.setFeedURL({
+        provider: "github",
+        owner,
+        repo,
+        private: true,
+        token: token.value,
+        ...(releaseType ? { releaseType } : {}),
+        ...(channel ? { channel } : {}),
+      } as ElectronUpdater.ElectronUpdaterFeedUrl);
+      yield* logUpdaterInfo("using the keychain token for the update feed", { repository });
+    },
+  );
 
   const officialFeed = Option.exists(
     appUpdateYmlConfig,
@@ -1485,6 +1511,8 @@ export const make = Effect.gen(function* () {
           provider: "generic",
           url: policy.feedUrl,
         } as ElectronUpdater.ElectronUpdaterFeedUrl);
+      } else {
+        yield* useKeychainTokenForGitHubFeed(appUpdateYmlConfig);
       }
 
       const settings = yield* desktopSettings.get;
