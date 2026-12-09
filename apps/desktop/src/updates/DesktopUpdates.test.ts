@@ -759,6 +759,58 @@ describe("DesktopUpdates under a managed policy", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
+  describe("private GitHub feed", () => {
+    const appUpdateYml = [
+      "owner: mikeyavorsky-ai",
+      "repo: t4code-releases",
+      "provider: github",
+      "releaseType: release",
+      "updaterCacheDirName: t4code-updater",
+      "",
+    ].join("\n");
+
+    it.effect("hands the keychain token to the updater", () => {
+      const harness = makeHarness({
+        env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+        appUpdateYml,
+        updateFeedTokens: { "mikeyavorsky-ai/t4code-releases": "github_pat_example" },
+      });
+
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          assert.deepEqual(harness.feedUrls(), [
+            {
+              provider: "github",
+              owner: "mikeyavorsky-ai",
+              repo: "t4code-releases",
+              private: true,
+              token: "github_pat_example",
+              releaseType: "release",
+            },
+          ]);
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    });
+
+    it.effect("keeps the built feed without a token for its repository", () => {
+      const harness = makeHarness({
+        env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+        appUpdateYml,
+        updateFeedTokens: { "someone-else/releases": "github_pat_example" },
+      });
+
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          assert.deepEqual(harness.feedUrls(), []);
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    });
+  });
+
   it.effect("refuses the nightly channel without nightly", () => {
     const harness = makeHarness({ policy: managed({ allowNightly: false }) });
 

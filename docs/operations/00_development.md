@@ -81,6 +81,40 @@ vp run dist:desktop:win
 
 Run `vp run dist:desktop:artifact --help` for `--arch`, `--signed`, and `--keep-stage`.
 
+### T4 Code releases (private update feed)
+
+T4 Code updates from private GitHub releases on `mikeyavorsky-ai/t4code-releases`. The app reads a read-only token from the Keychain ([DesktopUpdateFeedToken.ts](../../apps/desktop/src/updates/DesktopUpdateFeedToken.ts)), never from `GH_TOKEN`.
+
+One-time setup on each machine that installs T4 Code:
+
+1. Create a fine-grained GitHub token: owner `mikeyavorsky-ai`, repository `t4code-releases` only, **Contents: Read-only**.
+2. Store it (prompts for the token), then choose **Always Allow** when T4 Code first asks for it:
+
+   ```sh
+   security add-generic-password -U -s "T4 Code update feed" -a mikeyavorsky-ai/t4code-releases -w
+   ```
+
+For each release:
+
+1. Bump `version` in `apps/desktop/package.json` (e.g. `0.1.16`).
+2. Build with the feed set. Without it the app has no feed and `latest-mac.yml` is not written:
+
+   ```sh
+   T3CODE_DESKTOP_UPDATE_REPOSITORY=mikeyavorsky-ai/t4code-releases vp run dist:desktop:dmg:arm64 --signed
+   ```
+
+3. Publish as a normal release (the updater ignores drafts and prereleases):
+
+   ```sh
+   v=0.1.16
+   gh release create "v$v" --repo mikeyavorsky-ai/t4code-releases \
+     release/T4-Code-$v-arm64.zip release/T4-Code-$v-arm64.zip.blockmap \
+     release/T4-Code-$v-arm64.dmg release/T4-Code-$v-arm64.dmg.blockmap \
+     release/latest-mac.yml
+   ```
+
+Builds made without the feed (0.1.15 and earlier) can't update themselves; install the first feed-enabled build from its DMG.
+
 ### Linux AppImage prerequisites
 
 Build on Linux (the browser-secret helper links against `libsecret`). Install Rust stable (`rustup`), C/C++ build tools, `libsecret` dev headers, `pkg-config`, ImageMagick, and Electron runtime libs (`gtk3`, `nss`, `alsa`, `gbm`):
